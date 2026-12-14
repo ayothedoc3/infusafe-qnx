@@ -4,6 +4,8 @@ build/
 *.qnx
 *.img
 .DS_Store
+__pycache__/
+*.pyc
 
 # QNX SDP. Never commit headers, libraries, or binaries from the
 # Software Development Platform. The licence is not part of this tree.
