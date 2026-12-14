@@ -1,0 +1,4 @@
+# Data partition (mounted at /data). Read-write black-box log lives here
+# at runtime; the library file is the one the image ships.
+
+[uid=0 gid=0 perms=0644] /infusafe/drug_library.jsonl=drug_library.jsonl

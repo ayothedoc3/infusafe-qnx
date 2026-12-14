@@ -1,0 +1,12 @@
+# System partition (mounted at /system). Right-hand names are basenames
+# found through mkqnximage --repos (scripts/run-qemu.sh fills a staging
+# directory). __BIN_PATH__ (no ${}) comes from definitions.infusafe.
+
+[uid=0 gid=0 perms=0755] __BIN_PATH__/pumpd=pumpd
+[uid=0 gid=0 perms=0755] __BIN_PATH__/dersd=dersd
+[uid=0 gid=0 perms=0755] __BIN_PATH__/safetyd=safetyd
+[uid=0 gid=0 perms=0755] __BIN_PATH__/alarmd=alarmd
+[uid=0 gid=0 perms=0755] __BIN_PATH__/faultctl=faultctl
+[uid=0 gid=0 perms=0755] __BIN_PATH__/logverify=logverify
+[uid=0 gid=0 perms=0755] __BIN_PATH__/hog=hog
+[uid=0 gid=0 perms=0755] __BIN_PATH__/pumpctl=pumpctl

@@ -1,0 +1,9 @@
+/*
+ * Inserted at the start of preprocessed mkqnximage files.
+ * SDP 8.0.2 installs target binaries under /system/bin. Older layouts
+ * used /system/xbin. If the image already defines __BIN_PATH__, keep it.
+ * post_start.infusafe also checks both directories at runtime.
+ */
+#ifndef __BIN_PATH__
+#define __BIN_PATH__ bin
+#endif

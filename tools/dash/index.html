@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InfuSafe-QNX</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #101614;
+    --panel: #18211d;
+    --line: #2c3b34;
+    --text: #e7efe9;
+    --muted: #8ea399;
+    --ok: #1f6b45;
+    --high: #8d2a22;
+    --med: #8a5a12;
+    --low: #24506a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header, main { padding: 1rem 1.25rem; }
+  .banner {
+    background: #3a2a12;
+    color: #ffd7a1;
+    padding: 0.7rem 1rem;
+    font-size: 0.95rem;
+  }
+  h1 { font-size: 1.4rem; font-weight: 560; margin: 0.2rem 0; }
+  .sub { color: var(--muted); margin: 0; }
+  #alarm {
+    margin-top: 1rem;
+    padding: 1rem 1.1rem;
+    border-radius: 12px;
+    background: var(--ok);
+    min-height: 5.5rem;
+  }
+  #alarm.HIGH { background: var(--high); }
+  #alarm.MEDIUM { background: var(--med); }
+  #alarm.LOW { background: var(--low); }
+  #alarm-state { font-size: 1.8rem; margin: 0; letter-spacing: -0.02em; }
+  #alarm-detail { margin: 0.35rem 0 0; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+    gap: 0.7rem;
+    margin-top: 1rem;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.75rem 0.8rem;
+  }
+  .card span { display: block; color: var(--muted); font-size: 0.78rem; }
+  .card strong {
+    font-size: 1.15rem;
+    font-weight: 560;
+    overflow-wrap: anywhere;
+  }
+  #link { font-variant-numeric: tabular-nums; }
+  ul { padding-left: 1.1rem; }
+  li { margin: 0.25rem 0; }
+  footer { color: var(--muted); font-size: 0.85rem; padding: 0 1.25rem 1.5rem; }
+</style>
+</head>
+<body>
+  <p class="banner">Simulation only. Not a medical device. Not for clinical use. Numbers are a software model of a pump, not a measurement from a patient.</p>
+  <header>
+    <h1>InfuSafe-QNX</h1>
+    <p class="sub">Read-only view of alarmd. The page cannot program the pump.</p>
+  </header>
+  <main>
+    <section id="alarm" class="NONE">
+      <p id="alarm-state">connecting</p>
+      <p id="alarm-detail">Waiting for the status port.</p>
+    </section>
+    <section class="grid">
+      <div class="card"><span>Drug</span><strong id="drug">—</strong></div>
+      <div class="card"><span>Commanded mL/h</span><strong id="commanded">—</strong></div>
+      <div class="card"><span>Actual mL/h</span><strong id="flow">—</strong></div>
+      <div class="card"><span>Primary sensor</span><strong id="primary">—</strong></div>
+      <div class="card"><span>Volume mL</span><strong id="volume">—</strong></div>
+      <div class="card"><span>VTBI mL</span><strong id="vtbi">—</strong></div>
+      <div class="card"><span>Pressure mmHg</span><strong id="pressure">—</strong></div>
+      <div class="card"><span>Enable line</span><strong id="link">—</strong></div>
+    </section>
+    <h2>Alarms</h2>
+    <ul id="alarms"><li>none yet</li></ul>
+  </main>
+  <footer id="foot">No sample yet.</footer>
+<script>
+(function () {
+  var alarm = document.getElementById("alarm");
+  var state = document.getElementById("alarm-state");
+  var detail = document.getElementById("alarm-detail");
+  function setText(id, value) {
+    document.getElementById(id).textContent = value;
+  }
+  function render(msg) {
+    var pump = msg.pump || {};
+    var highest = msg.alarm_highest || "NONE";
+    alarm.className = highest;
+    state.textContent = highest === "NONE" ? "no alarm" : highest + " alarm";
+    var active = (msg.alarms || []).filter(function (a) { return a.active; });
+    if (active.length) {
+      detail.textContent = active.map(function (a) { return a.code; }).join(", ");
+    } else {
+      detail.textContent = msg.audio_on ? "auditory signal on" : "auditory signal silent";
+    }
+    setText("drug", pump.drug || "—");
+    setText("commanded", pump.present ? Number(pump.commanded_ml_h).toFixed(2) : "—");
+    setText("flow", pump.present ? Number(pump.actual_ml_h).toFixed(2) : "—");
+    setText("primary", pump.present ? Number(pump.primary_ml_h).toFixed(2) : "—");
+    setText("volume", pump.present ? Number(pump.volume_ml).toFixed(3) : "—");
+    setText("vtbi", pump.present ? Number(pump.vtbi_ml).toFixed(1) : "—");
+    setText("pressure", pump.present ? Number(pump.pressure_mmhg).toFixed(0) : "—");
+    if (!pump.present) {
+      setText("link", "no status");
+    } else if (pump.enable) {
+      setText("link", pump.running ? "enabled, running" : "enabled, idle");
+    } else {
+      setText("link", "safe-stop");
+    }
+    var list = document.getElementById("alarms");
+    list.textContent = "";
+    if (!active.length) {
+      var empty = document.createElement("li");
+      empty.textContent = "none";
+      list.appendChild(empty);
+    } else {
+      active.forEach(function (a) {
+        var li = document.createElement("li");
+        li.textContent = a.prio + " " + a.code + (a.latched ? " latched" : "") +
+          " — " + (a.text || "");
+        list.appendChild(li);
+      });
+    }
+    document.getElementById("foot").textContent =
+      "seq " + (pump.seq || 0) + " · dose " + (pump.dose_status || "—") +
+      " · " + (msg.disclaimer || "");
+  }
+  function tick() {
+    fetch("/api/status", { cache: "no-store" })
+      .then(function (res) {
+        if (!res.ok) { throw new Error("status " + res.status); }
+        return res.json();
+      })
+      .then(render)
+      .catch(function () {
+        alarm.className = "NONE";
+        state.textContent = "no link";
+        detail.textContent = "alarmd is not answering on the status port.";
+      });
+  }
+  tick();
+  setInterval(tick, 400);
+})();
+</script>
+</body>
+</html>

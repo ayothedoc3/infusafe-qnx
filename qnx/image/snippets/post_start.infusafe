@@ -1,0 +1,11 @@
+# ksh fragment included in post_startup.sh. Simulation only.
+mkdir -p /data/infusafe /tmp/infusafe
+LIB=/data/infusafe/drug_library.jsonl
+BIN=/system/bin
+if [ ! -x "$BIN/pumpd" ]; then
+    BIN=/system/xbin
+fi
+"$BIN/alarmd" -l /data/infusafe/blackbox.log &
+"$BIN/dersd" -d "$LIB" &
+"$BIN/safetyd" &
+"$BIN/pumpd" &

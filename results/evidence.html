@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>InfuSafe-QNX evidence</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:2rem;background:#0e1412;color:#e7efe9;}
+h1{font-weight:560;letter-spacing:-0.02em;}
+.banner{background:#3a2a12;color:#ffd7a1;padding:0.8rem 1rem;border-radius:8px;}
+table{border-collapse:collapse;width:100%;font-size:0.92rem;}
+th,td{border-bottom:1px solid #2a3a34;text-align:left;padding:0.45rem 0.4rem;vertical-align:top;}
+th{color:#9fb8aa;font-weight:560;}
+.pass{color:#8fd9a8;}.fail{color:#ff8d7a;}.skip{color:#e6c07b;}
+code{color:#d5ecdf;}
+</style></head><body>
+<p class="banner">Simulation only. Not a medical device. Not for clinical use.</p>
+<h1>InfuSafe-QNX evidence</h1>
+<p>Platform <code>linux-host</code>. Hash chain <strong>ok</strong>.</p>
+<p>indicative on a non-real-time host; QEMU numbers belong in the README table</p>
+<table><thead><tr>
+<th>Hazard</th>
+<th>Control</th>
+<th>Test</th>
+<th>Result</th>
+<th>End to end</th>
+<th>Stop line</th>
+<th>Alarm</th>
+<th>Design</th>
+</tr></thead><tbody>
+<tr>
+<td><code>H-DOSE-OK</code><br>A correct insulin order is rejected or delivered at the wrong rate<br><small>Under- or over-delivery of a drug the library considers safe</small></td>
+<td>dersd accepts insulin regular at 5 unit/h and 1 unit/mL; pumpd integrates that commanded mL/h<br><small>IEC 62304 software-item behaviour; FDA dose-error-reduction guidance</small></td>
+<td><code>safe_dose</code></td>
+<td class="pass">pass</td>
+<td>520423 us (520.42 ms)</td>
+<td>0 us</td>
+<td>none</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>H-DOSE-10X</code><br>Decimal-point slip programs a 10x insulin rate<br><small>Severe hypoglycaemia from insulin over-infusion</small></td>
+<td>Hard limit 30 unit/h on insulin_regular. Confirmation cannot override a hard limit<br><small>FDA infusion pump total product life cycle, dose error reduction</small></td>
+<td><code>decimal_10x</code></td>
+<td class="pass">pass</td>
+<td>135 us</td>
+<td>0 us</td>
+<td>dose_rejected</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>H-DOSE-KCL</code><br>Concentrated potassium chloride (2 mEq/mL) selected from the library<br><small>Cardiac arrest from undiluted KCl</small></td>
+<td>kcl concentration hard max 0.2 mEq/mL in data/drug_library.jsonl; unit-tested, not a faultctl scenario<br><small>ISMP high-alert medication; hospital concentrated-electrolyte policy</small></td>
+<td><code>kcl_concentrate_hard_block</code></td>
+<td class="pass">pass</td>
+<td>unit test</td>
+<td>n/a</td>
+<td></td>
+<td>n/a</td>
+</tr>
+<tr>
+<td><code>H-DOSE-HEPARIN</code><br>Heparin 10000 unit/h entered instead of 1000<br><small>Major haemorrhage</small></td>
+<td>heparin hard max 2500 unit/h. Soft confirmation cannot raise it<br><small>FDA dose-error reduction; ISMP high-alert anticoagulant</small></td>
+<td><code>heparin_10000_hard_block</code></td>
+<td class="pass">pass</td>
+<td>unit test</td>
+<td>n/a</td>
+<td></td>
+<td>n/a</td>
+</tr>
+<tr>
+<td><code>H-SENSOR-STUCK</code><br>Primary flow sensor stuck at zero while fluid is still moving<br><small>Uncommanded delivery with a silent flow reading</small></td>
+<td>safetyd compares primary and secondary flow. pumpd&#x27;s local loop is not allowed to clear this fault<br><small>IEC 62304 independent safety measure; IEC 60601-1 single-fault</small></td>
+<td><code>stuck_sensor</code></td>
+<td class="pass">pass</td>
+<td>101522 us (101.52 ms)</td>
+<td>98 us</td>
+<td>stuck_sensor</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>H-RUNAWAY</code><br>Actuator runs away above the authorized rate<br><small>Over-infusion of whatever drug is loaded</small></td>
+<td>Independent rate check in safetyd (authorized x 1.25, at least +5 mL/h, three samples) then the priority-28 stop line<br><small>IEC 60601-1 risk control outside the control function</small></td>
+<td><code>runaway_rate</code></td>
+<td class="pass">pass</td>
+<td>30491 us (30.49 ms)</td>
+<td>52 us</td>
+<td>runaway_rate</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>H-HUNG-LOOP</code><br>Control thread stops taking its 10 ms tick<br><small>Pump freezes in the last commanded state</small></td>
+<td>Heartbeat deadline versus a live I/O-priority liveness pulse. Classified as hung, not as CPU starvation<br><small>IEC 62304 timing; IEC 60601-1-8 high-priority alarm</small></td>
+<td><code>hung_loop</code></td>
+<td class="pass">pass</td>
+<td>202833 us (202.83 ms)</td>
+<td>56 us</td>
+<td>hung_control_loop</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>H-PROC-DEATH</code><br>pumpd is killed or crashes<br><small>No control process, motor enable left in the last state</small></td>
+<td>Channel disconnect pulse on the heartbeat connection. On QNX, also procmgr_event_notify_add and _NTO_CHF_COID_DISCONNECT<br><small>IEC 62304 process isolation; QNX death notification</small></td>
+<td><code>process_death</code></td>
+<td class="pass">pass</td>
+<td>457 us</td>
+<td>8 us</td>
+<td>process_death</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>H-CPU-STARVE</code><br>A priority-25 CPU hog starves the control loop and the liveness thread<br><small>Missed therapy and a supervisor that cannot tell a hang from preemption if it shares their priority</small></td>
+<td>safetyd at priority 30, stop thread at 28. Both bands silent while the supervisor&#x27;s own housekeeping is on time<br><small>QNX adaptive partitioning is not required; fixed priorities are the control</small></td>
+<td><code>cpu_starvation</code></td>
+<td class="pass">pass</td>
+<td>446897 us (446.90 ms)</td>
+<td>38 us</td>
+<td>cpu_starvation</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>H-OCCLUSION</code><br>Downstream occlusion<br><small>Line rupture, extravasation, or a bolus when the occlusion clears</small></td>
+<td>Plant pressure trips at 300 mmHg. Local stop plus supervisor safe-stop and a latched high alarm<br><small>IEC 60601-2-24 infusion-pump occlusion alarm</small></td>
+<td><code>occlusion</code></td>
+<td class="pass">pass</td>
+<td>20438 us (20.44 ms)</td>
+<td>40 us</td>
+<td>occlusion</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>H-AIR</code><br>Air in the administration set<br><small>Venous air embolism</small></td>
+<td>Air forces flow to zero, latches, and is re-checked by safetyd. Reset is required before enable returns<br><small>IEC 60601-2-24 air-in-line protection</small></td>
+<td><code>air_in_line</code></td>
+<td class="pass">pass</td>
+<td>10319 us (10.32 ms)</td>
+<td>56 us</td>
+<td>air_in_line</td>
+<td>yes</td>
+</tr>
+</tbody></table>
+<h2>Notes</h2><ul>
+<li><code>H-DOSE-OK</code> running=1 actual_ml_h=5.00 volume_ml=0.0006 highest=0</li>
+<li><code>H-DOSE-10X</code> status=hard_limit reason=rate 50 units/h exceeds hard maximum 30 (10x-class errors are blocked here) running=0</li>
+<li><code>H-DOSE-KCL</code> Covered by the host unit test, not by a faultctl injection.</li>
+<li><code>H-DOSE-HEPARIN</code> Covered by the host unit test, not by a faultctl injection.</li>
+<li><code>H-SENSOR-STUCK</code> fault=stuck_sensor alarm=stuck_sensor e2e_us=101522 stop_us=98</li>
+<li><code>H-RUNAWAY</code> fault=runaway_rate alarm=runaway_rate e2e_us=30491 stop_us=52</li>
+<li><code>H-HUNG-LOOP</code> fault=hung_loop alarm=hung_control_loop e2e_us=202833 stop_us=56</li>
+<li><code>H-PROC-DEATH</code> fault=process_death alarm=process_death e2e_us=457 stop_us=8</li>
+<li><code>H-CPU-STARVE</code> fault=cpu_starvation alarm=cpu_starvation e2e_us=446897 stop_us=38</li>
+<li><code>H-OCCLUSION</code> fault=occlusion alarm=occlusion e2e_us=20438 stop_us=40</li>
+<li><code>H-AIR</code> fault=air_in_line alarm=air_in_line e2e_us=10319 stop_us=56</li>
+</ul>
+<h2>Host unit tests</h2>
+<p>113 checks, 0 failed.</p>
+</body></html>

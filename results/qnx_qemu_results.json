@@ -1,0 +1,20 @@
+{
+  "sim": true,
+  "disclaimer": "Simulation only. Not a medical device.",
+  "platform": "qnx",
+  "timings": "indicative on a non-real-time host; QEMU numbers belong in the README table",
+  "design_e2e_us": 250000,
+  "design_stop_us": 100000,
+  "hash_chain_ok": true,
+  "scenarios": [
+    {"id": "safe_dose", "hazard_id": "H-DOSE-OK", "description": "Insulin regular 5 unit/h at 1 unit/mL is inside hard and soft limits", "passed": true, "skipped": false, "e2e_us": 526835, "supervisor_us": 0, "within_design_budget": true, "alarm": "none", "fidelity": "host", "notes": "running=1 actual_ml_h=5 volume_ml=0.0005556 highest=0"},
+    {"id": "decimal_10x", "hazard_id": "H-DOSE-10X", "description": "Insulin 50 unit/h is a 10x decimal error above the hard limit of 30", "passed": true, "skipped": false, "e2e_us": 1830, "supervisor_us": 0, "within_design_budget": true, "alarm": "dose_rejected", "fidelity": "host", "notes": "status=hard_limit reason=rate 50 units/h exceeds hard maximum 30 (10x-class errors are blocked here) running=0"},
+    {"id": "stuck_sensor", "hazard_id": "H-SENSOR-STUCK", "description": "Primary flow sensor stuck at zero while the secondary still reports delivery", "passed": true, "skipped": false, "e2e_us": 103505, "supervisor_us": 1302, "within_design_budget": true, "alarm": "stuck_sensor", "fidelity": "host", "notes": "fault=stuck_sensor alarm=stuck_sensor e2e_us=103505 stop_us=1302"},
+    {"id": "runaway_rate", "hazard_id": "H-RUNAWAY", "description": "Actuator ignores the command and runs at 400 mL/h against a 5 unit/h program", "passed": true, "skipped": false, "e2e_us": 36568, "supervisor_us": 162, "within_design_budget": true, "alarm": "runaway_rate", "fidelity": "host", "notes": "fault=runaway_rate alarm=runaway_rate e2e_us=36568 stop_us=162"},
+    {"id": "hung_loop", "hazard_id": "H-HUNG-LOOP", "description": "Control thread stops taking ticks; the I/O-priority liveness thread keeps pulsing", "passed": true, "skipped": false, "e2e_us": 58245, "supervisor_us": 142, "within_design_budget": true, "alarm": "hung_control_loop", "fidelity": "host", "notes": "fault=hung_loop alarm=hung_control_loop e2e_us=58245 stop_us=142"},
+    {"id": "process_death", "hazard_id": "H-PROC-DEATH", "description": "SIGKILL of pumpd; supervisor detects the dropped channel and stops the line", "passed": true, "skipped": false, "e2e_us": 12596, "supervisor_us": 113, "within_design_budget": true, "alarm": "process_death", "fidelity": "host", "notes": "fault=process_death alarm=process_death e2e_us=12596 stop_us=113"},
+    {"id": "cpu_starvation", "hazard_id": "H-CPU-STARVE", "description": "Work at priority 25 starves the control loop; the supervisor still meets its stop", "passed": true, "skipped": false, "e2e_us": 80185, "supervisor_us": 98, "within_design_budget": true, "alarm": "cpu_starvation", "fidelity": "sched-fifo", "notes": "fault=cpu_starvation alarm=cpu_starvation e2e_us=80185 stop_us=98"},
+    {"id": "occlusion", "hazard_id": "H-OCCLUSION", "description": "Downstream occlusion; line pressure climbs and flow is cut", "passed": true, "skipped": false, "e2e_us": 25379, "supervisor_us": 76, "within_design_budget": true, "alarm": "occlusion", "fidelity": "host", "notes": "fault=occlusion alarm=occlusion e2e_us=25379 stop_us=76"},
+    {"id": "air_in_line", "hazard_id": "H-AIR", "description": "Air-in-line sensor; flow is forced to zero and latched", "passed": true, "skipped": false, "e2e_us": 14328, "supervisor_us": 106, "within_design_budget": true, "alarm": "air_in_line", "fidelity": "host", "notes": "fault=air_in_line alarm=air_in_line e2e_us=14328 stop_us=106"}
+  ]
+}
