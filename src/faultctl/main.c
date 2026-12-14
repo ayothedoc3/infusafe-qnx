@@ -211,6 +211,24 @@ static int start_insulin_5(void)
     return pump_client_start(err, sizeof(err));
 }
 
+/* The QNX pump is a resource manager at /dev/pump0 and does not
+ * name_attach INFUSAFE_NAME_PUMP. pump_client_status is devctl there
+ * and MsgSend on the Linux shim, so one probe covers both. */
+static int wait_pump(void)
+{
+    int i;
+    for (i = 0; i < 200; i++) {
+        pump_status_t st;
+        if (pump_client_status(&st) == 0) {
+            return 0;
+        }
+        pump_client_drop();
+        usleep(20000);
+    }
+    fprintf(stderr, "pump did not answer\n");
+    return -1;
+}
+
 static int wait_peer(void)
 {
     int i;
@@ -451,7 +469,7 @@ static void scen_kill(void)
         g_pump_pid = spawn("pumpd", argv);
     }
     if (g_pump_pid > 0) {
-        (void)wait_name(INFUSAFE_NAME_PUMP);
+        (void)wait_pump();
         (void)wait_peer();
     }
     recover();
@@ -537,7 +555,7 @@ static int start_services(void)
         return -1;
     }
     g_pump_pid = spawn("pumpd", pump_argv);
-    if (g_pump_pid < 0 || wait_name(INFUSAFE_NAME_PUMP) != 0) {
+    if (g_pump_pid < 0 || wait_pump() != 0) {
         return -1;
     }
     if (wait_peer() != 0) {

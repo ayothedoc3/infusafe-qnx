@@ -95,7 +95,9 @@ void supervisor_observe_status(sup_state_t *state, const sup_status_sample_t *sa
     if (state == NULL || sample == NULL) {
         return;
     }
-    if (state->have_program && state->have_anchor &&
+    /* Advance the anchor while the pump is idle so a later start does not
+     * bill the stopped interval. Volume counts only while delivery is on. */
+    if (state->have_program && state->have_anchor && sample->running &&
         sample->now_ns > state->last_integrate_ns) {
         double dt_h = (double)(sample->now_ns - state->last_integrate_ns) / 1e9 / 3600.0;
         state->expected_volume_ml += state->authorized_ml_h * dt_h;

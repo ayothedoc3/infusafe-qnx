@@ -59,6 +59,19 @@ int main(void)
     supervisor_observe_status(&st, &s);
     CHECK("independent_volume_1ml", st.expected_volume_ml > 0.999 && st.expected_volume_ml < 1.001);
 
+    /* An hour stopped must not look like an hour of delivery. */
+    supervisor_state_init(&st);
+    supervisor_set_program(&st, 3600.0);
+    s = sample(0, 0.0, 0.0, 0.0, 8.0, 0, 0);
+    supervisor_observe_status(&st, &s);
+    s = sample(3600ull * 1000000000ull, 0.0, 0.0, 0.0, 8.0, 0, 0);
+    supervisor_observe_status(&st, &s);
+    CHECK("idle_hour_adds_no_volume", st.expected_volume_ml == 0.0);
+    s = sample(3600ull * 1000000000ull + 1000000000ull, 3600.0, 3600.0, 0.0, 8.0, 0, 1);
+    supervisor_observe_status(&st, &s);
+    CHECK("delivery_after_idle_adds_1ml",
+          st.expected_volume_ml > 0.999 && st.expected_volume_ml < 1.001);
+
     healthy(&st, 1000 * ms);
     supervisor_decide(&st, 1000 * ms + 80 * ms, &v);
     CHECK("hung_when_liveness_fresh", v.fault == SUP_HUNG_LOOP && v.alarm_code == ALARM_HUNG_LOOP);

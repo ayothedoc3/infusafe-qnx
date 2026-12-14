@@ -150,9 +150,33 @@ int pump_runtime_fault(int fault, double arg)
     return pump_core_inject(g_core, fault, arg);
 }
 
+static void notify_supervisor_reset(void)
+{
+    simple_msg_t msg;
+    simple_msg_t reply;
+    int coid;
+    memset(&msg, 0, sizeof(msg));
+    memset(&reply, 0, sizeof(reply));
+    msg.type = MSG_SUPERVISOR_RESET;
+    /* Own connection. The status coid belongs to the control thread. */
+    coid = ipc_open_retry(INFUSAFE_NAME_SAFETY, 20);
+    if (coid < 0) {
+        return;
+    }
+    if (ipc_send(coid, &msg, (int)sizeof(msg), &reply, (int)sizeof(reply)) < 0) {
+#if defined(__QNXNTO__)
+        ipc_close(coid);
+#endif
+        return;
+    }
+    ipc_close(coid);
+}
+
 int pump_runtime_reset(void)
 {
-    return pump_core_reset(g_core);
+    int rc = pump_core_reset(g_core);
+    notify_supervisor_reset();
+    return rc;
 }
 
 void pump_runtime_status(pump_status_t *status)
