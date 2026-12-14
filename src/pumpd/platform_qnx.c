@@ -65,7 +65,7 @@ static int copy_in(resmgr_context_t *ctp, io_devctl_t *msg, void *dst, size_t n)
     return EOK;
 }
 
-static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, iofunc_ocb_t *ocb)
+static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
 {
     int sts = iofunc_devctl_default(ctp, msg, ocb);
     int dcmd;

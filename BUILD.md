@@ -164,6 +164,39 @@ and `INFUSAFE_SELF_OK_MS`. Leave those unset when you boot QNX so
    `export OPENSSL_ia32cap=:0` in the guest before starting `sshd`. That
    is a QEMU issue, not an InfuSafe issue.
 
+## Verified on QNX SDP 8.0 (14 Dec 2026)
+
+First real build and boot, on QNX SDP 8.0 installed with
+`qnxsoftwarecenter_clt` (baseline `com.qnx.qnx800` plus patch set 806,
+target `QNX 8.0.0 2026/10/30`), into an x86_64 `mkqnximage --type=qemu`
+image under QEMU TCG (no KVM). Results are in the README's QEMU table.
+
+| Open question | Answer on SDP 8.0 |
+| --- | --- |
+| `procmgr_event_notify_add` / `PROCMGR_EVENT_PROCESS_DEATH` / `SYSMGR_COID` | All declared by `<sys/procmgr.h>`, `<sys/neutrino.h>` and `<sys/siginfo.h>` as included; no `<sys/sysmgr.h>` needed. The register-then-notify sequence runs: safetyd prints `PROCMGR_EVENT_PROCESS_DEATH armed`, and after `SIGKILL` of pumpd it logs `proc death pulse pid <n>`. `_PULSE_CODE_COIDDEATH` on the `_NTO_CHF_COID_DISCONNECT` channel arrives first and is what trips the stop. `ConnectServerInfo(0, coid, NULL)` compiles as written. |
+| devctl reply layout | `struct _io_devctl_reply` is `zero, ret_val, nbytes, zero2` followed by the data, which is what `reply_out` writes (`_RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + n)`). Program, start, status, fault and reset round-trip correctly from `faultctl`/`pumpctl`. The one compile error was the handler's third parameter: `resmgr_io_funcs_t.devctl` takes `RESMGR_OCB_T *` (`void *` by default), not `iofunc_ocb_t *`; `-Werror=incompatible-pointer-types` rejected the old signature. Fixed in `platform_qnx.c`. |
+| Is `-lsocket` separate? | Yes. `target/qnx/x86_64/lib/libsocket.so` (`.so.4`) exists in SDP 8.0 and the link with `-lsocket` succeeds. Leave it in `mk/qnx.mk`. |
+| `ar` | The host `/usr/bin/ar` archived the ntox86_64 objects without complaint. |
+| `mkqnximage --repos` | `--repos` **replaces** the default `$QNX_STAGE_nto:$QNX_TARGET`. With only the staging directory the build fails with `toybox doesn't exist` / `Failed to create system partition`. `scripts/run-qemu.sh` now appends `'$QNX_STAGE_nto:$QNX_TARGET'`. |
+| `__BIN_PATH__` in `system_files` | `/${__BIN_PATH__}/pumpd` preprocesses to `/${bin}/pumpd`, which mkqnx6fsimg treats as an (empty) environment variable. The snippet now uses `__BIN_PATH__/pumpd` like the stock files; binaries land in `/system/bin`. |
+| CPU starvation on SMP | A single `hog` thread never starved pumpd on a 2-vCPU guest (pumpd moved to the idle core; scenario timed out). `hog` now spins one thread per online CPU. `faultctl` also raises itself to priority 26 while it polls, so the observer is not starved by the fault it injects (its devctl then runs pumpd's resource manager at 26 through message-driven priority inheritance). Before that change the end-to-end figure was just the hog's 800 ms run time. |
+| Bare CLI install | `-installBaseline com.qnx.qnx800` alone gives a host-only tree; mkqnximage then reports `Host file ... missing` for toybox, libc++, ssh and the virtio net driver. Installing `com.qnx.qnx800.patchset806` (plus `com.qnx.qnx800.target.net.openSSH`, `com.qnx.qnx800.osr.toybox`) fills the target. Mirror first with `-mirrorBaseline qnx800` (the id is `qnx800`, not `com.qnx.qnx800`). |
+
+Running the suite in the guest:
+
+- `post_start.infusafe` starts the four services at boot. `faultctl`
+  spawns its own copies, so stop the boot copies first or every
+  supervisor scenario times out (`name_attach: File exists`):
+  `slay -f pumpd safetyd dersd alarmd`.
+- `faultctl` starts `dersd -d data/drug_library.jsonl` relative to the
+  current directory. Run it from a directory with `data` pointing at the
+  library: `mkdir -p /tmp/run && cd /tmp/run && ln -sf /data/infusafe data`.
+- Without libvirt or `br0` on the host, `INFUSAFE_QEMU_USERNET=1
+  ./scripts/run-qemu.sh` builds the image and boots it with user-mode
+  networking: `ssh -p 2222 root@127.0.0.1` (password `root`), alarmd
+  status on `127.0.0.1:9000`. OpenSSH worked on the TCG guest without the
+  `OPENSSL_ia32cap` workaround.
+
 ## What the QNX compile is likely to argue about
 
 The Linux CI cannot see the SDP headers. These are the spots to look at

@@ -30,10 +30,36 @@ cp "$ROOT/qnx/image/snippets/"* "$IMG/local/snippets/"
 cd "$IMG"
 # --extra-dirs is searched for snippets. Copying into local/snippets is
 # what actually attaches them to this image project. Both are done.
+#
+# --repos REPLACES mkqnximage's default search path ("$QNX_STAGE_nto:$QNX_TARGET").
+# Passing only the staging directory makes every SDP file "missing"
+# (toybox, libc++, devs-vtnet_pci.so ...), so the SDP paths are appended
+# here. They are single-quoted on purpose: mkqnximage expands them.
+REPOS="$STAGE:"'$QNX_STAGE_nto:$QNX_TARGET'
+
+if [ "${INFUSAFE_QEMU_USERNET:-0}" = 1 ]; then
+    # No libvirt/br0 on this host (mkqnximage --run wants a bridge).
+    # Build the image, then boot it with QEMU user-mode networking:
+    # guest ssh on 127.0.0.1:2222, alarmd status on 127.0.0.1:9000.
+    mkqnximage --type=qemu --arch=x86_64 --graphics=no \
+        --extra-dirs="$ROOT/qnx/image" --repos="$REPOS" "$@"
+    ACCEL="-cpu max"
+    if [ -w /dev/kvm ]; then
+        ACCEL="-enable-kvm -cpu host"
+    fi
+    exec qemu-system-x86_64 -smp "${INFUSAFE_QEMU_CPUS:-2}" $ACCEL -m 1G \
+        -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 \
+        -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:9000-:9000 \
+        -device virtio-net-pci,netdev=net0 \
+        -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0 \
+        -kernel output/ifs.bin -nographic -monitor none \
+        -serial file:output/qemu-serial.log -pidfile output/qemu.pid
+fi
+
 exec mkqnximage \
     --type=qemu \
     --arch=x86_64 \
     --extra-dirs="$ROOT/qnx/image" \
-    --repos="$STAGE" \
+    --repos="$REPOS" \
     --run=-h \
     "$@"

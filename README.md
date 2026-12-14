@@ -176,23 +176,32 @@ in the JSON is the 250 ms figure, not the 1.5 s bar.
 
 ### QEMU on QNX 8.0
 
-Not filled in this tree. The SDP was not available when the suite was
-written. After `scripts/run-qemu.sh` and `faultctl` inside the guest,
-replace this table with the guest's `results.json`. QEMU without KVM is
-slower than the design budget; treat those times as indicative and say
-so next to the numbers.
+Measured on 14 Dec 2026 on QNX SDP 8.0 (`QNX noname 8.0.0 2026/10/30`,
+patch set 806) in an x86_64 `mkqnximage --type=qemu` image, booted
+under QEMU 2 vCPU / 1 GB **with TCG, no KVM**. TCG is an emulator, so
+these times are indicative, not hardware numbers. Three back-to-back
+runs of `/system/bin/faultctl` in the guest; the table gives the
+median with the range in brackets. All 27 scenario runs passed, all were
+inside the 250 ms end-to-end design budget, and `logverify` reported
+the SHA-256 black-box chain OK after each run. Raw JSON:
+`results/qnx_qemu_results.json` (run 1); report: `results/qnx/`.
+
+"End to end" is faultctl's own clock from injection until the alarm is
+latched and the pump reports flow stopped. "Stop line" is safetyd's
+`ClockCycles` time from its decision to the interlock reply
+(`last_stop_us`).
 
 | Scenario | End to end | Stop line | Pass | Notes |
 | --- | --- | --- | --- | --- |
-| safe_dose | | | | |
-| decimal_10x | | | | |
-| stuck_sensor | | | | |
-| runaway_rate | | | | |
-| hung_loop | | | | |
-| process_death | | | | |
-| cpu_starvation | | | | fidelity `sched-fifo` when hog runs at priority 25 |
-| occlusion | | | | |
-| air_in_line | | | | |
+| safe_dose | 523.9 ms (523.9–527.4) | n/a | 3/3 | not a fault: time to confirm a 5 unit/h insulin infusion is running |
+| decimal_10x | 1.73 ms (1.49–1.83) | n/a | 3/3 | 50 unit/h rejected by the hard limit before the pump starts |
+| stuck_sensor | 106.1 ms (103.4–107.8) | 0.53 ms (0.53–0.83) | 3/3 | needs 10 disagreeing samples by design |
+| runaway_rate | 36.4 ms (36.3–39.5) | 0.12 ms (0.10–0.12) | 3/3 | 400 mL/h against a 5 mL/h program |
+| hung_loop | 58.3 ms (58.2–69.3) | 0.11 ms (0.11–0.11) | 3/3 | 50 ms heartbeat deadline, I/O band still alive |
+| process_death | 14.2 ms (13.5–14.5) | 0.12 ms (0.11–0.17) | 3/3 | SIGKILL of pumpd; `_PULSE_CODE_COIDDEATH` arrived first, then the `PROCMGR_EVENT_PROCESS_DEATH` pulse |
+| cpu_starvation | 80.2 ms (70.2–92.8) | 0.27 ms (0.08–0.31) | 3/3 | fidelity `sched-fifo`: `hog` spins one thread per vCPU at priority 25 |
+| occlusion | 27.2 ms (26.4–28.3) | 0.09 ms (0.09–0.11) | 3/3 | 408 mmHg, flow cut |
+| air_in_line | 15.3 ms (14.2–15.3) | 0.09 ms (0.08–0.09) | 3/3 | latched |
 
 ### Linux host, indicative
 

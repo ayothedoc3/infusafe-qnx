@@ -20,6 +20,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <sched.h>
 #include <signal.h>
 #include <stdio.h>
@@ -505,10 +506,25 @@ static void scen_cpu(void)
         char ms[16];
         char *argv[] = {"hog", "--ms", ms, NULL};
         pid_t hog;
+        int policy = SCHED_OTHER;
+        struct sched_param saved;
+        struct sched_param obs;
         snprintf(ms, sizeof(ms), "800");
         snprintf(s->fidelity, sizeof(s->fidelity), "sched-fifo");
+        /* The observer must not be starved by the fault it injects. Run
+         * faultctl one step above the hog (and below safetyd at 30) while
+         * it polls. Its status devctl then runs pumpd's resource manager
+         * at this priority through QNX message-driven priority
+         * inheritance; without this the e2e figure is just the hog's
+         * 800 ms run time. */
+        memset(&saved, 0, sizeof(saved));
+        (void)pthread_getschedparam(pthread_self(), &policy, &saved);
+        memset(&obs, 0, sizeof(obs));
+        obs.sched_priority = INFUSAFE_PRIO_HOG + 1;
+        (void)pthread_setschedparam(pthread_self(), SCHED_FIFO, &obs);
         hog = spawn("hog", argv);
         if (hog < 0) {
+            (void)pthread_setschedparam(pthread_self(), policy, &saved);
             snprintf(s->notes, sizeof(s->notes), "hog spawn failed");
             finish(s, 0);
             return;
@@ -516,6 +532,7 @@ static void scen_cpu(void)
         finish(s, wait_fault(s, SUP_CPU_STARVATION, ALARM_CPU_STARVATION, 0, t0) == 0);
         kill(hog, SIGKILL);
         waitpid(hog, NULL, 0);
+        (void)pthread_setschedparam(pthread_self(), policy, &saved);
     } else {
         snprintf(s->fidelity, sizeof(s->fidelity), "cooperative-stall");
         if (pump_client_fault(FAULT_STALL_LOW_BANDS, 0) != 0) {
