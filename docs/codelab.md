@@ -19,6 +19,21 @@ APIs in the second half need QNX SDP 8.0 and a QEMU target. Those calls
 are already in `src/safetyd/main.c`; this document shows how to read
 them and how to see them fire.
 
+## Tested on
+
+Every command and every number below was run on:
+
+- QNX SDP 8.0 installed with `qnxsoftwarecenter_clt`: baseline
+  `com.qnx.qnx800` plus `com.qnx.qnx800.patchset806`,
+  `com.qnx.qnx800.target.net.openSSH` and `com.qnx.qnx800.osr.toybox`
+  (the baseline alone has no target files to build an image from).
+- A Linux x86_64 host, no KVM. The guest is an x86_64 `mkqnximage
+  --type=qemu` image booted under QEMU TCG (software emulation),
+  2 vCPUs, 1 GB. Guest `uname -a`: `QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64`.
+
+Emulated timings are slower and noisier than hardware. Quote them as
+"QEMU, no KVM". BUILD.md has the install and image steps in full.
+
 ## What you are building
 
 A supervisor process and a worker process.
@@ -53,17 +68,32 @@ small number. The parent waits for pulse code 1, kills the child, and
 waits for `_PULSE_CODE_DISCONNECT`.
 
 The same source, without `-Iport/linux/include` and without `shim.o`,
-is a QNX program. `mk/qnx.mk` does not build the example only because
-the image already contains the full supervisor. To try the example on
-the target:
+is a QNX program. `mk/qnx.mk` does not build the example because the
+image already contains the full supervisor. Build it by hand with the
+SDP environment sourced, copy it to the guest, and run it three times:
 
 ```sh
-qcc -Vgcc_ntox86_64 -Wc,-Wall -Wc,-Wextra -o watchdog examples/watchdog.c
+source ~/qnx800/qnxsdp-env.sh
+qcc -Vgcc_ntox86_64 -Wc,-Wall -Wc,-Wextra -Wc,-Werror -D_QNX_SOURCE \
+    -o watchdog examples/watchdog.c
+scp -P 2222 watchdog root@127.0.0.1:/tmp/watchdog      # password: root
+ssh -p 2222 root@127.0.0.1 'cd /tmp && for i in 1 2 3; do ./watchdog; done'
 ```
 
-Copy it into the image with the other binaries (see BUILD.md) and run
-it on the guest. The number will be a QNX scheduling latency, not a
-Linux one.
+Measured on the QEMU guest (not Linux):
+
+```text
+heartbeat value=7
+disconnect_us=1296
+heartbeat value=7
+disconnect_us=1183
+heartbeat value=7
+disconnect_us=1113
+```
+
+About 1.1 to 1.3 ms from `kill` to the disconnect pulse under TCG. On
+the Linux shim the number is a few hundred microseconds; neither is a
+hardware figure.
 
 Things to notice in the file:
 
@@ -191,13 +221,19 @@ Try it on the host with the full stack:
 ./build/faultctl --out /tmp/death.json
 ```
 
-Or, if the other scenarios are noisy, the `process_death` row is the
-one that `SIGKILL`s `pumpd`. In the daemon log you want:
+On the QEMU guest the `process_death` scenario `SIGKILL`s `pumpd`.
+In `/tmp/infusafe/daemons.log` you will see (real output, in this order):
 
 ```text
-safetyd: heartbeat client disconnect
-safetyd: process_death
+safetyd: _PULSE_CODE_COIDDEATH coid 1073741827
+safetyd: process_death (HIGH) control process disconnected (death pulse / channel disconnect); detect_to_safe_us=107; stop-line send failed
+safetyd: heartbeat client disconnect scoid 65538
+safetyd: proc death pulse pid 954392
 ```
+
+"stop-line send failed" is expected here: the interlock thread lived in
+the process that was just killed. All three notices arrived; the first
+one is enough to act.
 
 ### 5.2 `procmgr_event_notify_add`
 
@@ -228,10 +264,20 @@ is gone. The value is the coid. The pulse can be stale: the kernel may
 deliver it after you have already reused the id. `coid_death_thread`
 rejects it unless `ConnectServerInfo(0, coid, NULL) != coid`.
 
-In this project that path watches the interlock coid. The disconnect
-pulse on the heartbeat is the one the fault suite measures, because
-the Linux shim implements it and the QNX kernel does too. The other
-two are extra paths in the same function, compiled only for QNX.
+In this project that path watches the interlock coid. Because the
+interlock is a thread of `pumpd`, killing `pumpd` destroys that
+channel, and on QNX 8.0 the `_PULSE_CODE_COIDDEATH` was the **first** of
+the three notices to arrive in every run we did, ahead of the heartbeat
+`_PULSE_CODE_DISCONNECT` and the process-manager event. The supervisor
+latches on whichever comes first, so the fault is reported once.
+
+One cold-start trap, found on the real target: if the first fault after
+boot is process death, `g_interlock` has never been opened, and
+`ipc_open_retry(name, 10)` against a name that no longer exists sleeps
+10 x 20 ms before the alarm is raised (`detect_to_safe_us=210015`).
+`safety_act` now makes a single attempt for `SUP_PROCESS_DEATH`, and
+`ipc_open_retry` does not sleep after its last attempt. Cold-start
+process death went from 210 ms to 315 us. Test the cold path.
 
 ## 6. Command a stop, then alarm
 
@@ -253,25 +299,62 @@ loop's `MsgSend` of status must not wait behind the stop.
 
 ## 7. See it on QEMU
 
-Follow BUILD.md through `source qnxsdp-env.sh`, `make`, and
-`scripts/run-qemu.sh`. On the guest:
+Follow BUILD.md through `source qnxsdp-env.sh`, `make`, and the image
+build. Without libvirt on the host, use
+`INFUSAFE_QEMU_USERNET=1 ./scripts/run-qemu.sh`, which boots the image
+with user-mode networking (guest ssh on 127.0.0.1:2222, alarmd status on
+127.0.0.1:9000). The boot takes a few seconds under TCG and the four
+services start from `post_start.infusafe`.
+
+```sh
+ssh -p 2222 root@127.0.0.1                  # password: root
+```
+
+On the guest:
 
 ```sh
 uname -a
-pidin -p pumpd
-pidin -p safetyd
-/system/bin/faultctl --out /data/infusafe/results.json
-/system/bin/logverify /data/infusafe/blackbox.log
+pidin -f "aNp" | grep -E "pumpd|safetyd|dersd|alarmd"
+ls -l /dev/pump0
 ```
 
-`pidin` should show `safetyd` at a higher priority than `pumpd`'s
-control thread. If both say priority 10, `infusafe_set_fifo` did not
-run and you are looking at the default, not at the design.
+Real output: `alarmd` 20 and 14, `dersd` 16, `pumpd` 22, 28, 22 and 20,
+`safetyd` 20, 10, 30 and 30 (all FIFO). `/dev/pump0` is a character
+device. `safetyd` has a thread at 30 above `pumpd`'s control thread at
+20. If everything shows priority 10, `infusafe_set_fifo` did not run and
+you are looking at the default, not at the design.
 
-Open `results.json` and read `process_death`. `e2e_us` is kill to
-classification. `supervisor_us` is the stop-line send. On a KVM guest
-both should be far under the 250 ms and 100 ms budgets. Without KVM,
-write the number down and label it indicative.
+Now run the suite. The boot-time services own the names the suite wants,
+so stop them first, run from a directory whose `data` points at the
+drug library, and call `faultctl` by its full path (it finds its sibling
+binaries from `argv[0]`):
+
+```sh
+slay -f pumpd safetyd dersd alarmd
+mkdir -p /tmp/run && cd /tmp/run && ln -sf /data/infusafe data
+/system/bin/faultctl --out /data/infusafe/results.json
+/system/bin/logverify /tmp/infusafe/blackbox.log
+```
+
+Expect nine lines, all `PASS`, then `wrote ... (9 scenarios, 0 failed,
+hash_chain ok)` and `OK /tmp/infusafe/blackbox.log`. Copy the JSON back
+with `scp` and open `process_death`: `e2e_us` is kill to
+classification and `supervisor_us` is the stop-line send. Our three QEMU
+runs gave 12.6, 12.8 and 13.1 ms end to end and 0.11 ms for the stop
+line; the README has the full table. Write your own numbers down and
+label them "QEMU, no KVM".
+
+To inject by hand and watch the daemon log, use `scripts/guest-fresh.sh`
+(copy it to the guest; it restarts the four services and starts a 5
+unit/h infusion):
+
+```sh
+sh /tmp/fresh.sh
+tail -f /tmp/infusafe/daemons.log &
+pumpctl fault hang                   # hung_loop; pumpctl status: running=0 enable=0
+sh /tmp/fresh.sh; slay -9 pumpd      # process_death
+sh /tmp/fresh.sh; hog --ms 800       # cpu_starvation (see exercise 3)
+```
 
 ## 8. Exercises
 
@@ -283,10 +366,13 @@ write the number down and label it indicative.
    test in `tests/test_supervisor.c` that a 40 ms gap with a live peer
    stays `SUP_OK`, and that 80 ms with fresh liveness is `SUP_HUNG_LOOP`.
    The existing tests are the pattern.
-3. On the QEMU guest, run `hog` by hand at priority 25 while a 5 mL/h
-   infusion is going, and confirm `safetyd` still logs
-   `cpu_starvation` rather than going silent. If the log stops, the
-   supervisor is not actually at priority 30.
+3. On the QEMU guest, start a 5 mL/h infusion with `sh /tmp/fresh.sh`,
+   follow `/tmp/infusafe/daemons.log`, then run `hog --ms 800` by hand.
+   `hog` spins one priority-25 thread per CPU, because on a 2-vCPU guest a
+   single thread just lets the scheduler move `pumpd` to the idle core.
+   Confirm `safetyd` logs `cpu_starvation` (it may log `hung_loop` a few
+   milliseconds earlier, before the I/O band's liveness goes stale). If
+   the log stays silent, the supervisor is not actually at priority 30.
 4. Flip one byte of `/data/infusafe/blackbox.log` and run `logverify`.
    It must fail. Restore the file from a copy if you want the chain
    intact; the log is append-only on purpose.

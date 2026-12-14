@@ -180,28 +180,38 @@ Measured on 14 Dec 2026 on QNX SDP 8.0 (`QNX noname 8.0.0 2026/10/30`,
 patch set 806) in an x86_64 `mkqnximage --type=qemu` image, booted
 under QEMU 2 vCPU / 1 GB **with TCG, no KVM**. TCG is an emulator, so
 these times are indicative, not hardware numbers. Three back-to-back
-runs of `/system/bin/faultctl` in the guest; the table gives the
-median with the range in brackets. All 27 scenario runs passed, all were
-inside the 250 ms end-to-end design budget, and `logverify` reported
-the SHA-256 black-box chain OK after each run. Raw JSON:
-`results/qnx_qemu_results.json` (run 1); report: `results/qnx/`.
+runs of `/system/bin/faultctl` in the guest (27 scenario runs: the
+safe-dose control plus 8 fault scenarios, three times each). The table
+gives the median with the range in brackets.
+
+- 27 of 27 runs passed.
+- Every one of the 24 fault runs was classified and the flow stopped
+  inside the 250 ms end-to-end design budget; the slowest was
+  `stuck_sensor` at 105 ms, which needs 10 disagreeing samples by design.
+- `logverify` reported the SHA-256 black-box chain OK after the runs.
+- Raw JSON: `results/qnx_qemu_results.json` (run 1 of 3); generated
+  report: `results/qnx/`.
 
 "End to end" is faultctl's own clock from injection until the alarm is
 latched and the pump reports flow stopped. "Stop line" is safetyd's
 `ClockCycles` time from its decision to the interlock reply
-(`last_stop_us`).
+(`last_stop_us`). `safe_dose` is a control run, not a fault: it is the
+time to confirm that a 5 unit/h infusion is running.
 
 | Scenario | End to end | Stop line | Pass | Notes |
 | --- | --- | --- | --- | --- |
-| safe_dose | 523.9 ms (523.9–527.4) | n/a | 3/3 | not a fault: time to confirm a 5 unit/h insulin infusion is running |
-| decimal_10x | 1.73 ms (1.49–1.83) | n/a | 3/3 | 50 unit/h rejected by the hard limit before the pump starts |
-| stuck_sensor | 106.1 ms (103.4–107.8) | 0.53 ms (0.53–0.83) | 3/3 | needs 10 disagreeing samples by design |
-| runaway_rate | 36.4 ms (36.3–39.5) | 0.12 ms (0.10–0.12) | 3/3 | 400 mL/h against a 5 mL/h program |
-| hung_loop | 58.3 ms (58.2–69.3) | 0.11 ms (0.11–0.11) | 3/3 | 50 ms heartbeat deadline, I/O band still alive |
-| process_death | 14.2 ms (13.5–14.5) | 0.12 ms (0.11–0.17) | 3/3 | SIGKILL of pumpd; `_PULSE_CODE_COIDDEATH` arrived first, then the `PROCMGR_EVENT_PROCESS_DEATH` pulse |
-| cpu_starvation | 80.2 ms (70.2–92.8) | 0.27 ms (0.08–0.31) | 3/3 | fidelity `sched-fifo`: `hog` spins one thread per vCPU at priority 25 |
-| occlusion | 27.2 ms (26.4–28.3) | 0.09 ms (0.09–0.11) | 3/3 | 408 mmHg, flow cut |
-| air_in_line | 15.3 ms (14.2–15.3) | 0.09 ms (0.08–0.09) | 3/3 | latched |
+| safe_dose | 524 ms (524–527) | n/a | 3/3 | control run, not a detection |
+| decimal_10x | 1.9 ms (1.8–3.5) | n/a | 3/3 | 50 unit/h rejected by the hard limit before the pump starts |
+| stuck_sensor | 103.5 ms (103.5–105.3) | 1.01 ms (0.59–1.30) | 3/3 | needs 10 disagreeing samples by design |
+| runaway_rate | 37.3 ms (36.6–37.4) | 0.15 ms (0.10–0.16) | 3/3 | 400 mL/h against a 5 mL/h program |
+| hung_loop | 58.3 ms (58.2–60.3) | 0.12 ms (0.10–0.14) | 3/3 | 50 ms heartbeat deadline, I/O band still alive |
+| process_death | 12.8 ms (12.6–13.1) | 0.11 ms (0.11–0.11) | 3/3 | SIGKILL of pumpd; `_PULSE_CODE_COIDDEATH` arrived first, then `PROCMGR_EVENT_PROCESS_DEATH` |
+| cpu_starvation | 79.2 ms (68.3–80.2) | 0.41 ms (0.10–0.42) | 3/3 | fidelity `sched-fifo`: `hog` spins one thread per vCPU at priority 25 |
+| occlusion | 25.4 ms (25.4–27.5) | 0.08 ms (0.08–0.08) | 3/3 | 408 mmHg, flow cut |
+| air_in_line | 14.3 ms (14.3–15.3) | 0.11 ms (0.09–0.16) | 3/3 | latched |
+
+These are the numbers to quote for QNX. The Linux-host table below is
+CI-grade only and is not a QNX measurement.
 
 ### Linux host, indicative
 

@@ -30,7 +30,7 @@ code{color:#d5ecdf;}
 <td>dersd accepts insulin regular at 5 unit/h and 1 unit/mL; pumpd integrates that commanded mL/h<br><small>IEC 62304 software-item behaviour; FDA dose-error-reduction guidance</small></td>
 <td><code>safe_dose</code></td>
 <td class="pass">pass</td>
-<td>527432 us (527.43 ms)</td>
+<td>526835 us (526.84 ms)</td>
 <td>0 us</td>
 <td>none</td>
 <td>yes</td>
@@ -40,7 +40,7 @@ code{color:#d5ecdf;}
 <td>Hard limit 30 unit/h on insulin_regular. Confirmation cannot override a hard limit<br><small>FDA infusion pump total product life cycle, dose error reduction</small></td>
 <td><code>decimal_10x</code></td>
 <td class="pass">pass</td>
-<td>1833 us (1.83 ms)</td>
+<td>1830 us (1.83 ms)</td>
 <td>0 us</td>
 <td>dose_rejected</td>
 <td>yes</td>
@@ -70,8 +70,8 @@ code{color:#d5ecdf;}
 <td>safetyd compares primary and secondary flow. pumpd&#x27;s local loop is not allowed to clear this fault<br><small>IEC 62304 independent safety measure; IEC 60601-1 single-fault</small></td>
 <td><code>stuck_sensor</code></td>
 <td class="pass">pass</td>
-<td>107807 us (107.81 ms)</td>
-<td>830 us</td>
+<td>103505 us (103.50 ms)</td>
+<td>1302 us (1.30 ms)</td>
 <td>stuck_sensor</td>
 <td>yes</td>
 </tr>
@@ -80,8 +80,8 @@ code{color:#d5ecdf;}
 <td>Independent rate check in safetyd (authorized x 1.25, at least +5 mL/h, three samples) then the priority-28 stop line<br><small>IEC 60601-1 risk control outside the control function</small></td>
 <td><code>runaway_rate</code></td>
 <td class="pass">pass</td>
-<td>39549 us (39.55 ms)</td>
-<td>124 us</td>
+<td>36568 us (36.57 ms)</td>
+<td>162 us</td>
 <td>runaway_rate</td>
 <td>yes</td>
 </tr>
@@ -90,8 +90,8 @@ code{color:#d5ecdf;}
 <td>Heartbeat deadline versus a live I/O-priority liveness pulse. Classified as hung, not as CPU starvation<br><small>IEC 62304 timing; IEC 60601-1-8 high-priority alarm</small></td>
 <td><code>hung_loop</code></td>
 <td class="pass">pass</td>
-<td>58329 us (58.33 ms)</td>
-<td>114 us</td>
+<td>58245 us (58.24 ms)</td>
+<td>142 us</td>
 <td>hung_control_loop</td>
 <td>yes</td>
 </tr>
@@ -100,8 +100,8 @@ code{color:#d5ecdf;}
 <td>Channel disconnect pulse on the heartbeat connection. On QNX, also procmgr_event_notify_add and _NTO_CHF_COID_DISCONNECT<br><small>IEC 62304 process isolation; QNX death notification</small></td>
 <td><code>process_death</code></td>
 <td class="pass">pass</td>
-<td>14519 us (14.52 ms)</td>
-<td>109 us</td>
+<td>12596 us (12.60 ms)</td>
+<td>113 us</td>
 <td>process_death</td>
 <td>yes</td>
 </tr>
@@ -110,8 +110,8 @@ code{color:#d5ecdf;}
 <td>safetyd at priority 30, stop thread at 28. Both bands silent while the supervisor&#x27;s own housekeeping is on time<br><small>QNX adaptive partitioning is not required; fixed priorities are the control</small></td>
 <td><code>cpu_starvation</code></td>
 <td class="pass">pass</td>
-<td>92751 us (92.75 ms)</td>
-<td>309 us</td>
+<td>80185 us (80.19 ms)</td>
+<td>98 us</td>
 <td>cpu_starvation</td>
 <td>yes</td>
 </tr>
@@ -120,8 +120,8 @@ code{color:#d5ecdf;}
 <td>Plant pressure trips at 300 mmHg. Local stop plus supervisor safe-stop and a latched high alarm<br><small>IEC 60601-2-24 infusion-pump occlusion alarm</small></td>
 <td><code>occlusion</code></td>
 <td class="pass">pass</td>
-<td>26393 us (26.39 ms)</td>
-<td>92 us</td>
+<td>25379 us (25.38 ms)</td>
+<td>76 us</td>
 <td>occlusion</td>
 <td>yes</td>
 </tr>
@@ -130,8 +130,8 @@ code{color:#d5ecdf;}
 <td>Air forces flow to zero, latches, and is re-checked by safetyd. Reset is required before enable returns<br><small>IEC 60601-2-24 air-in-line protection</small></td>
 <td><code>air_in_line</code></td>
 <td class="pass">pass</td>
-<td>14210 us (14.21 ms)</td>
-<td>77 us</td>
+<td>14328 us (14.33 ms)</td>
+<td>106 us</td>
 <td>air_in_line</td>
 <td>yes</td>
 </tr>
@@ -141,12 +141,12 @@ code{color:#d5ecdf;}
 <li><code>H-DOSE-10X</code> status=hard_limit reason=rate 50 units/h exceeds hard maximum 30 (10x-class errors are blocked here) running=0</li>
 <li><code>H-DOSE-KCL</code> No matching scenario in the results JSON.</li>
 <li><code>H-DOSE-HEPARIN</code> No matching scenario in the results JSON.</li>
-<li><code>H-SENSOR-STUCK</code> fault=stuck_sensor alarm=stuck_sensor e2e_us=107807 stop_us=830</li>
-<li><code>H-RUNAWAY</code> fault=runaway_rate alarm=runaway_rate e2e_us=39549 stop_us=124</li>
-<li><code>H-HUNG-LOOP</code> fault=hung_loop alarm=hung_control_loop e2e_us=58329 stop_us=114</li>
-<li><code>H-PROC-DEATH</code> fault=process_death alarm=process_death e2e_us=14519 stop_us=109</li>
-<li><code>H-CPU-STARVE</code> fault=cpu_starvation alarm=cpu_starvation e2e_us=92751 stop_us=309</li>
-<li><code>H-OCCLUSION</code> fault=occlusion alarm=occlusion e2e_us=26393 stop_us=92</li>
-<li><code>H-AIR</code> fault=air_in_line alarm=air_in_line e2e_us=14210 stop_us=77</li>
+<li><code>H-SENSOR-STUCK</code> fault=stuck_sensor alarm=stuck_sensor e2e_us=103505 stop_us=1302</li>
+<li><code>H-RUNAWAY</code> fault=runaway_rate alarm=runaway_rate e2e_us=36568 stop_us=162</li>
+<li><code>H-HUNG-LOOP</code> fault=hung_loop alarm=hung_control_loop e2e_us=58245 stop_us=142</li>
+<li><code>H-PROC-DEATH</code> fault=process_death alarm=process_death e2e_us=12596 stop_us=113</li>
+<li><code>H-CPU-STARVE</code> fault=cpu_starvation alarm=cpu_starvation e2e_us=80185 stop_us=98</li>
+<li><code>H-OCCLUSION</code> fault=occlusion alarm=occlusion e2e_us=25379 stop_us=76</li>
+<li><code>H-AIR</code> fault=air_in_line alarm=air_in_line e2e_us=14328 stop_us=106</li>
 </ul>
 </body></html>

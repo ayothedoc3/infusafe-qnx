@@ -35,7 +35,9 @@ int ipc_open_retry(const char *name, int attempts)
         if (coid >= 0) {
             return coid;
         }
-        usleep(20000);
+        if (i + 1 < attempts) {
+            usleep(20000);
+        }
     }
     return -1;
 }

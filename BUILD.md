@@ -182,6 +182,16 @@ image under QEMU TCG (no KVM). Results are in the README's QEMU table.
 | CPU starvation on SMP | A single `hog` thread never starved pumpd on a 2-vCPU guest (pumpd moved to the idle core; scenario timed out). `hog` now spins one thread per online CPU. `faultctl` also raises itself to priority 26 while it polls, so the observer is not starved by the fault it injects (its devctl then runs pumpd's resource manager at 26 through message-driven priority inheritance). Before that change the end-to-end figure was just the hog's 800 ms run time. |
 | Bare CLI install | `-installBaseline com.qnx.qnx800` alone gives a host-only tree; mkqnximage then reports `Host file ... missing` for toybox, libc++, ssh and the virtio net driver. Installing `com.qnx.qnx800.patchset806` (plus `com.qnx.qnx800.target.net.openSSH`, `com.qnx.qnx800.osr.toybox`) fills the target. Mirror first with `-mirrorBaseline qnx800` (the id is `qnx800`, not `com.qnx.qnx800`). |
 
+Found on the first real run, fixed in the tree:
+
+- Cold-start process death: the first fault after boot had no interlock
+  connection, and `safetyd` retried the dead name for 200 ms before
+  raising the alarm (`detect_to_safe_us=210015`). It now makes one attempt
+  for `SUP_PROCESS_DEATH` (315 µs measured on a cold start).
+- Run `faultctl` by its full path, `/system/bin/faultctl`. It finds its
+  sibling binaries from `argv[0]`, so a bare `faultctl` on `PATH` fails
+  with `exec ./alarmd: No such file or directory`.
+
 Running the suite in the guest:
 
 - `post_start.infusafe` starts the four services at boot. `faultctl`

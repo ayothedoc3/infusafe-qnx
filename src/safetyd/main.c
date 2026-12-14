@@ -79,7 +79,12 @@ static void safety_act(const sup_verdict_t *verdict)
     stop.type = MSG_SAFE_STOP;
     stop.arg0 = verdict->fault;
     if (g_interlock < 0) {
-        g_interlock = ipc_open_retry(INFUSAFE_NAME_INTERLOCK, 10);
+        /* Cold path: the first fault after boot has no interlock coid yet.
+         * If the pump process is already dead there is nothing to wait
+         * for, so do not spend 10 x 20 ms retrying a name that is gone
+         * before the alarm goes out (seen as detect_to_safe_us=210015). */
+        g_interlock = ipc_open_retry(INFUSAFE_NAME_INTERLOCK,
+                                     verdict->fault == SUP_PROCESS_DEATH ? 1 : 10);
     }
     if (g_interlock >= 0) {
         rc = ipc_send(g_interlock, &stop, (int)sizeof(stop), &reply, (int)sizeof(reply));
