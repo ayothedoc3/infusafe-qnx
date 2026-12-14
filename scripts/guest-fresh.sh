@@ -19,10 +19,12 @@ sleep 1
 rm -f /tmp/infusafe/blackbox.log
 echo "--- services restarted ---" >> $LOG
 "$BIN/alarmd" -l /tmp/infusafe/blackbox.log >> $LOG 2>&1 &
+sleep 0.5
 "$BIN/dersd" -d /data/infusafe/drug_library.jsonl >> $LOG 2>&1 &
+sleep 0.5
 "$BIN/safetyd" >> $LOG 2>&1 &
 sleep 1
 "$BIN/pumpd" >> $LOG 2>&1 &
-sleep 2
+sleep 1.5
 "$BIN/pumpctl" program insulin_regular 1 5 20 >/dev/null
 "$BIN/pumpctl" start
