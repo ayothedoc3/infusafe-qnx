@@ -1,0 +1,11 @@
+build/
+*.o
+*.a
+*.qnx
+*.img
+.DS_Store
+
+# QNX SDP. Never commit headers, libraries, or binaries from the
+# Software Development Platform. The licence is not part of this tree.
+/opt/qnx*
+qnxsdp*/

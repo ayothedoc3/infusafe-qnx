@@ -1,0 +1,92 @@
+[
+  {
+    "id": "H-DOSE-OK",
+    "scenario": "safe_dose",
+    "hazard": "A correct insulin order is rejected or delivered at the wrong rate",
+    "harm": "Under- or over-delivery of a drug the library considers safe",
+    "control": "dersd accepts insulin regular at 5 unit/h and 1 unit/mL; pumpd integrates that commanded mL/h",
+    "standard": "IEC 62304 software-item behaviour; FDA dose-error-reduction guidance"
+  },
+  {
+    "id": "H-DOSE-10X",
+    "scenario": "decimal_10x",
+    "hazard": "Decimal-point slip programs a 10x insulin rate",
+    "harm": "Severe hypoglycaemia from insulin over-infusion",
+    "control": "Hard limit 30 unit/h on insulin_regular. Confirmation cannot override a hard limit",
+    "standard": "FDA infusion pump total product life cycle, dose error reduction"
+  },
+  {
+    "id": "H-DOSE-KCL",
+    "scenario": "",
+    "unit_test": "kcl_concentrate_hard_block",
+    "hazard": "Concentrated potassium chloride (2 mEq/mL) selected from the library",
+    "harm": "Cardiac arrest from undiluted KCl",
+    "control": "kcl concentration hard max 0.2 mEq/mL in data/drug_library.jsonl; unit-tested, not a faultctl scenario",
+    "standard": "ISMP high-alert medication; hospital concentrated-electrolyte policy"
+  },
+  {
+    "id": "H-DOSE-HEPARIN",
+    "scenario": "",
+    "unit_test": "heparin_10000_hard_block",
+    "hazard": "Heparin 10000 unit/h entered instead of 1000",
+    "harm": "Major haemorrhage",
+    "control": "heparin hard max 2500 unit/h. Soft confirmation cannot raise it",
+    "standard": "FDA dose-error reduction; ISMP high-alert anticoagulant"
+  },
+  {
+    "id": "H-SENSOR-STUCK",
+    "scenario": "stuck_sensor",
+    "hazard": "Primary flow sensor stuck at zero while fluid is still moving",
+    "harm": "Uncommanded delivery with a silent flow reading",
+    "control": "safetyd compares primary and secondary flow. pumpd's local loop is not allowed to clear this fault",
+    "standard": "IEC 62304 independent safety measure; IEC 60601-1 single-fault"
+  },
+  {
+    "id": "H-RUNAWAY",
+    "scenario": "runaway_rate",
+    "hazard": "Actuator runs away above the authorized rate",
+    "harm": "Over-infusion of whatever drug is loaded",
+    "control": "Independent rate check in safetyd (authorized x 1.25, at least +5 mL/h, three samples) then the priority-28 stop line",
+    "standard": "IEC 60601-1 risk control outside the control function"
+  },
+  {
+    "id": "H-HUNG-LOOP",
+    "scenario": "hung_loop",
+    "hazard": "Control thread stops taking its 10 ms tick",
+    "harm": "Pump freezes in the last commanded state",
+    "control": "Heartbeat deadline versus a live I/O-priority liveness pulse. Classified as hung, not as CPU starvation",
+    "standard": "IEC 62304 timing; IEC 60601-1-8 high-priority alarm"
+  },
+  {
+    "id": "H-PROC-DEATH",
+    "scenario": "process_death",
+    "hazard": "pumpd is killed or crashes",
+    "harm": "No control process, motor enable left in the last state",
+    "control": "Channel disconnect pulse on the heartbeat connection. On QNX, also procmgr_event_notify_add and _NTO_CHF_COID_DISCONNECT",
+    "standard": "IEC 62304 process isolation; QNX death notification"
+  },
+  {
+    "id": "H-CPU-STARVE",
+    "scenario": "cpu_starvation",
+    "hazard": "A priority-25 CPU hog starves the control loop and the liveness thread",
+    "harm": "Missed therapy and a supervisor that cannot tell a hang from preemption if it shares their priority",
+    "control": "safetyd at priority 30, stop thread at 28. Both bands silent while the supervisor's own housekeeping is on time",
+    "standard": "QNX adaptive partitioning is not required; fixed priorities are the control"
+  },
+  {
+    "id": "H-OCCLUSION",
+    "scenario": "occlusion",
+    "hazard": "Downstream occlusion",
+    "harm": "Line rupture, extravasation, or a bolus when the occlusion clears",
+    "control": "Plant pressure trips at 300 mmHg. Local stop plus supervisor safe-stop and a latched high alarm",
+    "standard": "IEC 60601-2-24 infusion-pump occlusion alarm"
+  },
+  {
+    "id": "H-AIR",
+    "scenario": "air_in_line",
+    "hazard": "Air in the administration set",
+    "harm": "Venous air embolism",
+    "control": "Air forces flow to zero, latches, and is re-checked by safetyd. Reset is required before enable returns",
+    "standard": "IEC 60601-2-24 air-in-line protection"
+  }
+]

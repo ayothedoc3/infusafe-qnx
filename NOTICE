@@ -1,0 +1,13 @@
+InfuSafe-QNX
+Copyright 2026 InfuSafe-QNX contributors
+
+Licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+Simulation only. Not a medical device. Not for clinical use.
+This software does not deliver fluid, does not connect to a patient,
+and is not a substitute for a certified infusion pump or for clinical
+judgement. Drug limits in data/drug_library.jsonl are a teaching
+profile, not a hospital protocol.
+
+The QNX Software Development Platform is not included and must not be
+added to this repository.
