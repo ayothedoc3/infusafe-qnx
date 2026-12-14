@@ -119,7 +119,12 @@ int pump_client_start(char *err, size_t errlen)
         return -1;
     }
     if (err != NULL && errlen > 0) {
-        snprintf(err, errlen, "%s", msg.text);
+        size_t n = strlen(msg.text);
+        if (n >= errlen) {
+            n = errlen - 1;
+        }
+        memcpy(err, msg.text, n);
+        err[n] = '\0';
     }
     return msg.arg0 == 0 ? 0 : -1;
 }

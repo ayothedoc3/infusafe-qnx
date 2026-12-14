@@ -312,7 +312,7 @@ static int wait_fault(scen_t *s, int fault, int alarm, int death, uint64_t t0)
                 note_alarm(s, &snap);
             }
             snprintf(s->notes, sizeof(s->notes),
-                     "timeout fault=%s running=%d enable=%d actual=%.2f alarm=%s",
+                     "timeout fault=%s running=%d enable=%d actual=%.4g alarm=%s",
                      view_ok == 0 ? supervisor_fault_str(view.fault) : "no-view", st.running,
                      st.enable, st.actual_ml_h, s->alarm_name);
             return -1;
@@ -363,7 +363,7 @@ static void scen_safe(void)
         return;
     }
     note_alarm(s, &snap);
-    snprintf(s->notes, sizeof(s->notes), "running=%d actual_ml_h=%.2f volume_ml=%.4f highest=%d",
+    snprintf(s->notes, sizeof(s->notes), "running=%d actual_ml_h=%.4g volume_ml=%.4g highest=%d",
              st.running, st.actual_ml_h, st.volume_ml, snap.highest);
     s->within_design = 1; /* observation window, not a detection deadline */
     finish(s, st.running && st.actual_ml_h > 4.0 && st.actual_ml_h < 6.0 && st.volume_ml > 0.0 &&

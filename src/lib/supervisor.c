@@ -192,7 +192,7 @@ void supervisor_decide(const sup_state_t *state, uint64_t now_ns, sup_verdict_t 
 {
     int hb_late;
     int live_fresh;
-    char buf[160];
+    char buf[512];
 
     if (verdict == NULL) {
         return;
@@ -238,15 +238,15 @@ void supervisor_decide(const sup_state_t *state, uint64_t now_ns, sup_verdict_t 
         return;
     }
     if (state->occlusion) {
-        snprintf(buf, sizeof(buf), "downstream occlusion, pressure %.0f mmHg",
+        snprintf(buf, sizeof(buf), "downstream occlusion, pressure %.4g mmHg",
                  state->last_pressure_mmhg);
         fill(verdict, state, SUP_OCCLUSION, buf);
         return;
     }
     if (state->runaway_trips >= INFUSAFE_RUNAWAY_TRIPS) {
         snprintf(buf, sizeof(buf),
-                 "measured %.3f mL/h vs authorized %.3f mL/h for %d samples; "
-                 "independently integrated volume %.4f mL",
+                 "measured %.4g mL/h vs authorized %.4g mL/h for %d samples; "
+                 "independently integrated volume %.4g mL",
                  state->last_measured_ml_h, state->authorized_ml_h, state->runaway_trips,
                  state->expected_volume_ml);
         fill(verdict, state, SUP_RUNAWAY_RATE, buf);
@@ -254,16 +254,17 @@ void supervisor_decide(const sup_state_t *state, uint64_t now_ns, sup_verdict_t 
     }
     if (state->stuck_trips >= INFUSAFE_STUCK_TRIPS) {
         snprintf(buf, sizeof(buf),
-                 "primary sensor %.3f mL/h disagrees with secondary %.3f mL/h "
+                 "primary sensor %.4g mL/h disagrees with secondary %.4g mL/h "
                  "for %d samples",
                  state->last_primary_ml_h, state->last_measured_ml_h, state->stuck_trips);
         fill(verdict, state, SUP_STUCK_SENSOR, buf);
         return;
     }
 
-    snprintf(verdict->reason, sizeof(verdict->reason),
-             "within limits; expected volume %.4f mL from authorized %.3f mL/h",
+    snprintf(buf, sizeof(buf),
+             "within limits; expected volume %.4g mL from authorized %.4g mL/h",
              state->expected_volume_ml, state->authorized_ml_h);
+    fill(verdict, state, SUP_OK, buf);
 }
 
 const char *supervisor_fault_str(int fault)

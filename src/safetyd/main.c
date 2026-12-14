@@ -47,7 +47,7 @@ static int g_hb_scoid;
 static int g_acted;
 static int g_fault;
 static uint32_t g_last_stop_us;
-static char g_reason[160];
+static char g_reason[INFUSAFE_TEXT_LEN];
 static int g_interlock = -1;
 static int g_alarm = -1;
 static int g_pump_pid;
@@ -88,9 +88,31 @@ static void safety_act(const sup_verdict_t *verdict)
         }
     }
     us = infusafe_cycles_to_us(ClockCycles() - t0);
-    snprintf(text, sizeof(text), "%s; detect_to_safe_us=%llu%s",
-             verdict->reason, (unsigned long long)us,
-             rc == 0 ? "" : "; stop-line send failed");
+    /*
+     * Compose with memcpy. A single snprintf of reason[160] plus the
+     * latency suffix does not fit in INFUSAFE_TEXT_LEN, and newer gcc
+     * treats that as -Werror=format-truncation.
+     */
+    {
+        char suffix[80];
+        size_t head;
+        size_t tail;
+        if (rc == 0) {
+            snprintf(suffix, sizeof(suffix), "; detect_to_safe_us=%llu",
+                     (unsigned long long)us);
+        } else {
+            snprintf(suffix, sizeof(suffix),
+                     "; detect_to_safe_us=%llu; stop-line send failed",
+                     (unsigned long long)us);
+        }
+        tail = strlen(suffix);
+        head = strlen(verdict->reason);
+        if (head + tail >= sizeof(text)) {
+            head = sizeof(text) - tail - 1;
+        }
+        memcpy(text, verdict->reason, head);
+        memcpy(text + head, suffix, tail + 1);
+    }
 
     memset(&alarm, 0, sizeof(alarm));
     alarm.type = MSG_ALARM_RAISE;
@@ -98,7 +120,7 @@ static void safety_act(const sup_verdict_t *verdict)
     alarm.prio = (uint16_t)verdict->alarm_prio;
     alarm.latched = 1;
     alarm.latency_us = (uint32_t)us;
-    snprintf(alarm.text, sizeof(alarm.text), "%s", text);
+    memcpy(alarm.text, text, sizeof(alarm.text));
     if (g_alarm < 0) {
         g_alarm = ipc_open_retry(INFUSAFE_NAME_ALARM, 10);
     }
@@ -109,7 +131,7 @@ static void safety_act(const sup_verdict_t *verdict)
 
     pthread_mutex_lock(&g_mu);
     g_last_stop_us = (uint32_t)us;
-    snprintf(g_reason, sizeof(g_reason), "%s", text);
+    memcpy(g_reason, text, sizeof(g_reason));
     pthread_mutex_unlock(&g_mu);
     fprintf(stderr, "safetyd: %s (%s) %s\n",
             supervisor_fault_str(verdict->fault),

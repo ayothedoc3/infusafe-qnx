@@ -36,6 +36,20 @@ static void sanitize(char *dst, size_t dstlen, const char *src)
     dst[i] = '\0';
 }
 
+static void set_err(char *err, size_t errlen, const char *msg)
+{
+    size_t n;
+    if (err == NULL || errlen == 0 || msg == NULL) {
+        return;
+    }
+    n = strlen(msg);
+    if (n >= errlen) {
+        n = errlen - 1;
+    }
+    memcpy(err, msg, n);
+    err[n] = '\0';
+}
+
 static int hex_nibble(char c)
 {
     if (c >= '0' && c <= '9') {
@@ -212,7 +226,9 @@ int hashlog_verify_file(const char *path, char *err, size_t errlen)
     fp = fopen(path, "r");
     if (fp == NULL) {
         if (err != NULL && errlen > 0) {
-            snprintf(err, errlen, "cannot open %s", path);
+            char tmp[160];
+            snprintf(tmp, sizeof(tmp), "cannot open %.*s", (int)(sizeof(tmp) - 16), path);
+            set_err(err, errlen, tmp);
         }
         return -1;
     }
@@ -220,7 +236,7 @@ int hashlog_verify_file(const char *path, char *err, size_t errlen)
         strncmp(line, "INFUSAFE_BLACKBOX_1", 19) != 0) {
         fclose(fp);
         if (err != NULL && errlen > 0) {
-            snprintf(err, errlen, "missing black-box magic");
+            set_err(err, errlen, "missing black-box magic");
         }
         return -1;
     }
@@ -251,14 +267,18 @@ int hashlog_verify_file(const char *path, char *err, size_t errlen)
                    &consumed) < 7) {
             fclose(fp);
             if (err != NULL && errlen > 0) {
-                snprintf(err, errlen, "malformed record");
+                set_err(err, errlen, "malformed record");
             }
             return -1;
         }
         if (parse_hex(prev_hex, got_prev) != 0 || parse_hex(hash_hex, got_hash) != 0) {
             fclose(fp);
             if (err != NULL && errlen > 0) {
-                snprintf(err, errlen, "bad hash encoding at seq %u", seq);
+                {
+                    char tmp[64];
+                    snprintf(tmp, sizeof(tmp), "bad hash encoding at seq %u", seq);
+                    set_err(err, errlen, tmp);
+                }
             }
             return -1;
         }
@@ -283,14 +303,22 @@ int hashlog_verify_file(const char *path, char *err, size_t errlen)
         if (seq != expect_seq) {
             fclose(fp);
             if (err != NULL && errlen > 0) {
-                snprintf(err, errlen, "sequence break: got %u expected %u", seq, expect_seq);
+                {
+                    char tmp[80];
+                    snprintf(tmp, sizeof(tmp), "sequence break: got %u expected %u", seq, expect_seq);
+                    set_err(err, errlen, tmp);
+                }
             }
             return -1;
         }
         if (memcmp(got_prev, prev, HASHLOG_HASH_LEN) != 0) {
             fclose(fp);
             if (err != NULL && errlen > 0) {
-                snprintf(err, errlen, "prev-hash link broken at seq %u", seq);
+                {
+                    char tmp[64];
+                    snprintf(tmp, sizeof(tmp), "prev-hash link broken at seq %u", seq);
+                    set_err(err, errlen, tmp);
+                }
             }
             return -1;
         }
@@ -302,7 +330,11 @@ int hashlog_verify_file(const char *path, char *err, size_t errlen)
         if (memcmp(calc, got_hash, HASHLOG_HASH_LEN) != 0) {
             fclose(fp);
             if (err != NULL && errlen > 0) {
-                snprintf(err, errlen, "hash mismatch at seq %u (record was modified)", seq);
+                {
+                    char tmp[80];
+                    snprintf(tmp, sizeof(tmp), "hash mismatch at seq %u (record was modified)", seq);
+                    set_err(err, errlen, tmp);
+                }
             }
             return -1;
         }
